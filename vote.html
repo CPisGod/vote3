@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="cupcake">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>복면 가왕 투표하기</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body { font-family: 'Pretendard', system-ui, sans-serif; }</style>
+</head>
+<body class="min-h-screen bg-base-200/70">
+  <main class="max-w-2xl mx-auto p-4 space-y-4">
+    <header class="card bg-gradient-to-r from-primary/20 to-secondary/20 rounded-3xl">
+      <div class="card-body p-5 items-center text-center">
+        <span class="text-xs font-bold text-primary">2026 금산여중 복면 가왕</span>
+        <h1 class="text-2xl font-black">최고의 복면 가왕을 뽑아주세요!</h1>
+        <p class="text-sm">투표는 <strong>딱 1번만</strong> 할 수 있어요.</p>
+        <div class="badge badge-lg bg-base-100 font-bold mt-2 py-4">남은 시간&nbsp;<span id="timer" class="font-mono text-primary">--:--</span></div>
+      </div>
+    </header>
+
+    <div id="notice" role="status" class="alert rounded-2xl font-bold justify-center">연결 중입니다...</div>
+
+    <!-- 투표를 마친 뒤에만 보이는 실시간 완료 현황 -->
+    <section id="turnout" class="hidden card bg-base-100 rounded-3xl shadow-sm">
+      <div class="card-body p-5 text-center">
+        <p class="text-xs font-bold opacity-60">실시간 투표 완료 현황</p>
+        <p><span id="count" class="text-4xl font-black text-secondary">0</span> / <span id="total">0</span>명</p>
+        <progress id="bar" class="progress progress-secondary w-full h-3" value="0" max="100"></progress>
+      </div>
+    </section>
+
+    <div id="teams" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+  </main>
+
+  <dialog id="confirm" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box text-center">
+      <h3 class="font-extrabold text-lg"><span id="confirm-name"></span> 팀에 투표할까요?</h3>
+      <p class="text-sm opacity-70 mt-1">한 번 투표하면 바꿀 수 없습니다.</p>
+      <form method="dialog" class="modal-action justify-center">
+        <button class="btn" value="no">취소</button>
+        <button class="btn btn-primary" value="yes">투표하기</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script type="module">
+    import { doc, getDoc, onSnapshot, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { connect, isConfigured } from "./firebase-config.js";
+
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    let fb, uid, room = null;
+    let voted = null;          // null = 확인 중
+    let myTeamId = null;
+    let sending = false;
+    let errorText = '';
+    let stopCount = null;
+
+    const secondsLeft = () => {
+      if (!room) return 0;
+      if (room.status === 'running') return Math.max(0, Math.ceil((room.endsAt.toMillis() - Date.now()) / 1000));
+      return room.status === 'finished' ? 0 : room.remainingSeconds;
+    };
+    const isOpen = () => room?.status === 'running' && secondsLeft() > 0;
+
+    function renderTimer() {
+      if (!room) return;
+      const s = secondsLeft();
+      $('timer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function render() {
+      renderTimer();
+      let text, style = '';
+      if (errorText) { text = errorText; style = 'alert-error'; }
+      else if (voted === null) text = '연결 중입니다...';
+      else if (voted) {
+        const mine = room?.teams.find(t => t.id === myTeamId);
+        text = `투표 완료!${mine ? ` 내 선택: ${mine.name}` : ''}`; style = 'alert-success';
+      }
+      else if (!room) text = '투표 준비 중입니다.';
+      else if (sending) text = '투표를 보내는 중입니다...';
+      else if (isOpen()) { text = '응원하는 팀을 골라 주세요.'; style = 'alert-info'; }
+      else if (room.status === 'finished' || room.status === 'running') { text = '투표가 종료되었습니다. 전광판에서 결과를 확인하세요!'; style = 'alert-warning'; }
+      else if (room.status === 'paused') text = '투표가 잠시 멈췄습니다.';
+      else text = '아직 투표 시작 전입니다.';
+      $('notice').textContent = text;
+      $('notice').className = `alert rounded-2xl font-bold justify-center ${style}`;
+
+      const disabled = voted !== false || sending || !isOpen();
+      $('teams').innerHTML = (room?.teams ?? []).map((t, i) => `
+        <article class="card bg-base-100 rounded-3xl overflow-hidden border-2 ${t.id === myTeamId && voted ? 'border-success' : 'border-base-300'}">
+          <img src="${esc(t.image)}" alt="${esc(t.name)}" class="h-44 w-full object-cover bg-base-200">
+          <div class="card-body p-4">
+            <span class="badge badge-primary font-bold">기호 ${i + 1}번</span>
+            <h2 class="font-extrabold text-lg">${esc(t.name)}</h2>
+            <p class="text-xs opacity-70">${esc(t.description)}</p>
+            <button class="btn btn-primary rounded-2xl" data-id="${esc(t.id)}" ${disabled ? 'disabled' : ''}>
+              ${t.id === myTeamId && voted ? '내가 뽑은 팀' : '이 팀에 투표하기'}
+            </button>
+          </div>
+        </article>`).join('');
+
+      $('turnout').classList.toggle('hidden', !voted);
+      if (room) $('total').textContent = room.totalStudents;
+      updateBar();
+    }
+
+    let count = 0;
+    function updateBar() {
+      $('count').textContent = count;
+      $('bar').value = room?.totalStudents ? Math.min(100, count / room.totalStudents * 100) : 0;
+    }
+
+    // 읽기 횟수를 아끼기 위해 투표를 마친 학생만 전체 현황을 구독합니다.
+    function watchTurnout() {
+      if (stopCount) return;
+      stopCount = onSnapshot(fb.votersRef, snap => { count = snap.size; updateBar(); }, fail);
+    }
+
+    function fail(err) {
+      console.error(err);
+      errorText ||= '서버에 연결할 수 없습니다. 새로고침해 주세요.';
+      render();
+    }
+
+    $('teams').addEventListener('click', e => {
+      const id = e.target.closest('button[data-id]')?.dataset.id;
+      const team = room?.teams.find(t => t.id === id);
+      if (!team) return;
+      $('confirm-name').textContent = team.name;
+      $('confirm').returnValue = 'no';
+      $('confirm').onclose = () => { if ($('confirm').returnValue === 'yes') vote(id); };
+      $('confirm').showModal();
+    });
+
+    async function vote(teamId) {
+      if (sending || voted || !isOpen()) return;
+      sending = true; render();
+      try {
+        const batch = writeBatch(fb.db);
+        batch.set(doc(fb.db, 'voters', uid), { at: serverTimestamp() });
+        batch.set(doc(fb.db, 'ballots', uid), { teamId });
+        await batch.commit();
+        myTeamId = teamId;
+      } catch (err) {
+        console.error(err);
+        alert('투표가 저장되지 않았습니다. 투표 시간과 인터넷 연결을 확인해 주세요.');
+      }
+      sending = false; render();
+    }
+
+    // 브라우저마다 한 번 만든 번호를 저장해 두고 계속 씁니다.
+    function browserId() {
+      const fresh = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      try {
+        const saved = localStorage.getItem('voterId');
+        if (saved) return saved;
+        localStorage.setItem('voterId', fresh);
+        return fresh;
+      } catch (err) {
+        errorText = '이 브라우저에서는 투표할 수 없습니다. 시크릿 모드를 끄거나 다른 브라우저로 열어 주세요.';
+        throw err;
+      }
+    }
+
+    async function start() {
+      if (!isConfigured) { errorText = 'firebase-config.js에 설정값을 넣어 주세요.'; return render(); }
+      fb = connect();
+      uid = browserId();
+
+      onSnapshot(fb.roomRef, snap => { room = snap.exists() ? snap.data() : null; render(); }, fail);
+
+      // 내 투표 완료 여부. 선생님이 초기화하면 자동으로 다시 투표할 수 있게 됩니다.
+      onSnapshot(doc(fb.db, 'voters', uid), { includeMetadataChanges: true }, async snap => {
+        if (snap.metadata.hasPendingWrites) return; // 서버가 확정하기 전에는 완료로 표시하지 않음
+        voted = snap.exists();
+        if (voted) {
+          watchTurnout();
+          if (!myTeamId) myTeamId = (await getDoc(doc(fb.db, 'ballots', uid))).data()?.teamId ?? null;
+        } else {
+          myTeamId = null; count = 0;
+          stopCount?.(); stopCount = null;
+        }
+        render();
+      }, fail);
+
+      let wasOpen = false;
+      setInterval(() => {
+        renderTimer();
+        if (wasOpen !== isOpen()) { wasOpen = isOpen(); render(); }
+      }, 500);
+    }
+    start().catch(fail);
+  </script>
+</body>
+</html>

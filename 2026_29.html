@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="cupcake">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 금산여중 복면 가왕</title>
+    
+    <!-- Pretendard Font -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    
+    <!-- Tailwind CSS & DaisyUI -->
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- QRCode.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    
+    <!-- Canvas Confetti for Celebration -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            overflow-x: hidden;
+        }
+        /* 부드러운 전환 및 애니메이션 효과 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+        .podium-1 {
+            background: linear-gradient(135deg, #FDE047 0%, #F59E0B 100%);
+        }
+        .podium-2 {
+            background: linear-gradient(135deg, #E2E8F0 0%, #94A3B8 100%);
+        }
+        .podium-3 {
+            background: linear-gradient(135deg, #FED7AA 0%, #D97706 100%);
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-base-200/70 text-base-content flex flex-col">
+
+    <!-- 상단 네비게이션 바 -->
+    <header class="navbar bg-base-100 shadow-sm sticky top-0 z-40 px-4 sm:px-8 border-b border-base-300">
+        <div class="flex-1 gap-2 items-center">
+            <div class="bg-primary text-primary-content p-2.5 rounded-2xl shadow-sm animate-float">
+                <i data-lucide="crown" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <span class="text-xs font-bold text-primary tracking-wider block">GEUMSAN GIRLS' MIDDLE SCHOOL</span>
+                <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-base-content">
+                    2026 금산여중 복면 가왕
+                </h1>
+            </div>
+        </div>
+        
+        <div class="flex-none flex items-center gap-2">
+            <!-- 실시간 총 투표수 뱃지 -->
+            <div class="badge badge-secondary badge-lg gap-1.5 py-4 px-3 font-bold shadow-sm">
+                <i data-lucide="users" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">투표 참여:</span>
+                <span id="header-total-votes" class="text-base">0</span>명
+            </div>
+
+            <a href="vote.html" target="_blank" class="btn btn-sm btn-ghost rounded-xl gap-1">
+                <i data-lucide="smartphone" class="w-4 h-4"></i><span class="hidden md:inline">학생 투표 화면</span>
+            </a>
+            <button onclick="logout()" class="btn btn-sm btn-ghost rounded-xl gap-1">
+                <i data-lucide="log-out" class="w-4 h-4"></i><span class="hidden md:inline">로그아웃</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 알림 토스트 컨테이너 -->
+    <div id="toast-container" class="toast toast-top toast-center z-50"></div>
+
+    <!-- 메인 컨텐츠 영역 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+
+        <!-- ========================================== -->
+        <!-- 1. 진행자(선생님) 대시보드 모드              -->
+        <!-- ========================================== -->
+        <div id="admin-view" class="hidden space-y-6">
+            
+            <!-- 상단 컨트롤 패널: 타이머 + QR 코드 + 실시간 현황 -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- 왼쪽: QR 코드 & 투표 시간 타이머 설정 카드 (7 cols) -->
+                <div class="lg:col-span-7 card bg-base-100 shadow-md border border-base-300 rounded-3xl overflow-hidden">
+                    <div class="card-body p-6 sm:p-8">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                            <h2 class="card-title text-xl font-extrabold flex items-center gap-2">
+                                <span class="p-2 bg-primary/15 text-primary rounded-xl">
+                                    <i data-lucide="qr-code" class="w-5 h-5"></i>
+                                </span>
+                                학생 투표 QR 및 타이머 설정
+                            </h2>
+                            <span id="voting-status-badge" class="badge badge-neutral font-semibold py-3 px-3">투표 대기 중</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                            <!-- QR 코드 표시 영역 -->
+                            <div class="flex flex-col items-center justify-center bg-base-200/80 p-5 rounded-3xl border-2 border-dashed border-primary/40">
+                                <div id="qrcode-wrapper" class="bg-white p-3.5 rounded-2xl shadow-sm">
+                                    <div id="qrcode"></div>
+                                </div>
+                                <p class="text-xs text-base-content/70 mt-3 text-center font-medium">
+                                    스마트폰 카메라로 스캔하여 투표 참여
+                                </p>
+                                <div class="flex gap-2 mt-3 w-full">
+                                    <button onclick="openQrZoomModal()" class="btn btn-xs btn-outline btn-primary flex-1 rounded-xl gap-1">
+                                        <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> 크게 보기
+                                    </button>
+                                    <button onclick="openCustomQrModal()" class="btn btn-xs btn-ghost flex-1 rounded-xl gap-1">
+                                        <i data-lucide="link" class="w-3.5 h-3.5"></i> 주소 설정
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- 타이머 설정 및 컨트롤 영역 -->
+                            <div class="flex flex-col justify-between space-y-4">
+                                <!-- 카운트다운 디스플레이 -->
+                                <div class="bg-neutral text-neutral-content rounded-3xl p-5 text-center shadow-inner relative overflow-hidden">
+                                    <div class="text-xs uppercase tracking-widest opacity-70 font-semibold mb-1">남은 투표 시간</div>
+                                    <div id="timer-display" class="text-5xl sm:text-6xl font-black tracking-tight font-mono text-primary">
+                                        03:00
+                                    </div>
+                                    <progress id="timer-progress" class="progress progress-primary w-full mt-3 h-2" value="100" max="100"></progress>
+                                </div>
+
+                                <!-- 시간 설정 입력 (타이머 정지 시 활성화) -->
+                                <div id="timer-inputs" class="flex items-center justify-center gap-2 bg-base-200 p-2.5 rounded-2xl">
+                                    <i data-lucide="clock" class="w-4 h-4 text-base-content/70 ml-1"></i>
+                                    <input type="number" id="input-minutes" min="0" max="60" value="3" class="input input-bordered input-sm w-16 text-center font-bold rounded-xl" />
+                                    <span class="font-bold text-sm">분</span>
+                                    <input type="number" id="input-seconds" min="0" max="59" value="0" class="input input-bordered input-sm w-16 text-center font-bold rounded-xl" />
+                                    <span class="font-bold text-sm">초</span>
+                                    <button onclick="applyTimerSetting()" class="btn btn-sm btn-ghost text-primary font-bold rounded-xl">적용</button>
+                                </div>
+
+                                <!-- 타이머 시작 / 일시정지 / 초기화 버튼 -->
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button id="btn-timer-toggle" onclick="toggleTimer()" class="btn btn-primary rounded-2xl font-bold gap-1.5 shadow-sm">
+                                        <i data-lucide="play" class="w-4 h-4"></i>
+                                        <span>투표 시작</span>
+                                    </button>
+                                    <button onclick="resetTimer()" class="btn btn-outline rounded-2xl font-bold gap-1.5">
+                                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                                        <span>시간 리셋</span>
+                                    </button>
+                                </div>
+
+                                <!-- 시간 완료 시 나타나는 결과 확인 버튼 -->
+                                <button id="btn-show-results" onclick="openResultsModal()" class="btn btn-accent btn-lg rounded-2xl font-extrabold gap-2 shadow-md hidden animate-bounce">
+                                    <i data-lucide="trophy" class="w-5 h-5"></i>
+                                    투표 결과 확인하기
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 오른쪽: 전교생 투표 참여 현황 전광판 (5 cols) -->
+                <div class="lg:col-span-5 card bg-base-100 shadow-md border border-base-300 rounded-3xl">
+                    <div class="card-body p-6 sm:p-8 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <h2 class="card-title text-xl font-extrabold flex items-center gap-2">
+                                    <span class="p-2 bg-secondary/15 text-secondary rounded-xl">
+                                        <i data-lucide="user-check" class="w-5 h-5"></i>
+                                    </span>
+                                    전교생 투표 참여 현황
+                                </h2>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="relative flex h-2.5 w-2.5">
+                                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
+                                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-success"></span>
+                                    </span>
+                                    <span class="text-xs font-bold text-success">실시간 집계중</span>
+                                </div>
+                            </div>
+
+                            <!-- 전교생 총 인원수 설정 입력란 -->
+                            <div class="flex items-center justify-between bg-base-200/80 p-3 rounded-2xl mb-4">
+                                <span class="text-sm font-bold flex items-center gap-1.5 text-base-content/80">
+                                    <i data-lucide="school" class="w-4 h-4 text-primary"></i>
+                                    전교생 총 인원수
+                                </span>
+                                <div class="flex items-center gap-1.5">
+                                    <input type="number" id="input-total-students" min="1" max="5000" value="100" onchange="updateTotalStudents()" class="input input-bordered input-sm w-20 text-center font-extrabold rounded-xl bg-base-100" />
+                                    <span class="text-sm font-bold">명</span>
+                                    <button onclick="updateTotalStudents()" class="btn btn-xs btn-primary rounded-lg ml-1">적용</button>
+                                </div>
+                            </div>
+
+                            <!-- 투표 완료 인원 및 투표율 시각화 카드 -->
+                            <div class="bg-gradient-to-br from-secondary/10 via-base-200/60 to-primary/10 border border-secondary/20 rounded-3xl p-5 text-center space-y-3">
+                                <div class="text-xs font-bold text-base-content/60">현재 투표 완료 인원</div>
+                                <div class="flex items-baseline justify-center gap-1.5">
+                                    <span id="voted-count-display" class="text-5xl font-black text-secondary tracking-tight">0</span>
+                                    <span class="text-lg font-bold text-base-content/60">/ <span id="total-students-display">100</span>명</span>
+                                </div>
+
+                                <!-- 투표율 진행 바 -->
+                                <div class="space-y-1.5 pt-1">
+                                    <div class="flex justify-between text-xs font-bold px-1">
+                                        <span class="text-secondary">투표율 <span id="turnout-percent-display">0</span>%</span>
+                                        <span class="text-base-content/60">미참여 <span id="remaining-students-display">100</span>명</span>
+                                    </div>
+                                    <progress id="turnout-progress" class="progress progress-secondary w-full h-3.5 shadow-inner" value="0" max="100"></progress>
+                                </div>
+
+                                <p class="text-[11px] text-base-content/60 pt-1 flex items-center justify-center gap-1">
+                                    <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+                                    공정한 진행을 위해 득표 순위는 투표 종료 후 공개됩니다.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="pt-4 mt-4 border-t border-base-200 flex justify-end">
+                            <button onclick="openResetVotesModal()" class="btn btn-xs btn-ghost text-error gap-1 rounded-xl">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> 전체 리셋 (투표 + 시간)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단 섹션: 복면 가왕 참가팀 관리 (팀명, 사진, 설명 추가) -->
+            <div class="card bg-base-100 shadow-md border border-base-300 rounded-3xl">
+                <div class="card-body p-6 sm:p-8">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                        <div>
+                            <h2 class="card-title text-xl font-extrabold flex items-center gap-2">
+                                <span class="p-2 bg-accent/15 text-accent rounded-xl">
+                                    <i data-lucide="mic-2" class="w-5 h-5"></i>
+                                </span>
+                                복면 가왕 참가팀 목록 (<span id="team-count">0</span>팀)
+                            </h2>
+                            <p class="text-sm text-base-content/70 mt-1">
+                                아직 정해지지 않은 참가팀을 자유롭게 추가하고 사진과 소개를 입력해 주세요.
+                            </p>
+                        </div>
+                        <button onclick="openAddTeamModal()" class="btn btn-primary rounded-2xl font-bold gap-2 shadow-sm">
+                            <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                            새 참가팀 추가하기
+                        </button>
+                    </div>
+
+                    <!-- 참가팀 카드 그리드 -->
+                    <div id="admin-teams-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                        <!-- JS로 동적 렌더링 -->
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- ========================================== -->
+    <!-- 모달 1: 새 참가팀 추가 모달                  -->
+    <!-- ========================================== -->
+    <dialog id="modal-add-team" class="modal modal-bottom sm:modal-middle">
+        <div class="modal-box rounded-3xl p-6 sm:p-8 max-w-md">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-extrabold text-xl flex items-center gap-2">
+                    <i data-lucide="user-plus" class="w-5 h-5 text-primary"></i>
+                    복면 가왕 참가팀 추가
+                </h3>
+                <form method="dialog">
+                    <button class="btn btn-sm btn-circle btn-ghost">✕</button>
+                </form>
+            </div>
+
+            <form id="form-add-team" onsubmit="handleAddTeam(event)" class="space-y-4">
+                <!-- 팀명 입력 -->
+                <div class="form-control">
+                    <label class="label">
+                        <span class="label-text font-bold">참가팀 이름 (복면 닉네임) <span class="text-error">*</span></span>
+                    </label>
+                    <input type="text" id="team-name" required placeholder="예: 황금 가면 꾀꼬리, 신비한 달토끼" class="input input-bordered rounded-2xl w-full focus:input-primary" />
+                </div>
+
+                <!-- 사진 업로드 또는 기본 아바타 선택 -->
+                <div class="form-control">
+                    <label class="label">
+                        <span class="label-text font-bold">팀 대표 사진</span>
+                        <span class="label-text-alt text-base-content/60">미선택 시 기본 가면 이미지 적용</span>
+                    </label>
+                    <div class="flex items-center gap-4 bg-base-200 p-3 rounded-2xl">
+                        <img id="preview-team-img" src="https://api.dicebear.com/7.x/bottts/svg?seed=mask1&backgroundColor=ffd5dc" alt="미리보기" class="w-16 h-16 rounded-2xl object-cover bg-base-100 border border-base-300 shrink-0" />
+                        <div class="flex-1 space-y-2">
+                            <input type="file" id="team-photo-file" accept="image/*" onchange="previewUploadedImage(event)" class="file-input file-input-bordered file-input-primary file-input-xs w-full rounded-xl" />
+                            <button type="button" onclick="pickRandomMaskAvatar()" class="btn btn-xs btn-outline btn-secondary rounded-xl gap-1">
+                                <i data-lucide="shuffle" class="w-3 h-3"></i> 귀여운 랜덤 캐릭터 변경
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 팀 설명 입력 -->
+                <div class="form-control">
+                    <label class="label">
+                        <span class="label-text font-bold">팀 설명 및 각오 <span class="text-error">*</span></span>
+                    </label>
+                    <textarea id="team-desc" required rows="3" placeholder="예: 2학년 3반의 숨은 실력자! 감미로운 발라드로 여러분의 마음을 울리겠습니다." class="textarea textarea-bordered rounded-2xl w-full focus:textarea-primary"></textarea>
+                </div>
+
+                <div class="modal-action pt-2">
+                    <button type="button" onclick="document.getElementById('modal-add-team').close()" class="btn btn-ghost rounded-2xl">취소</button>
+                    <button type="submit" class="btn btn-primary rounded-2xl font-bold px-6">참가팀 등록하기</button>
+                </div>
+            </form>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>close</button></form>
+    </dialog>
+
+    <!-- ========================================== -->
+    <!-- 모달 2: QR 코드 확대 전광판 모달             -->
+    <!-- ========================================== -->
+    <dialog id="modal-qr-zoom" class="modal">
+        <div class="modal-box rounded-3xl text-center p-8 max-w-md bg-base-100">
+            <form method="dialog">
+                <button class="btn btn-sm btn-circle btn-ghost absolute right-4 top-4">✕</button>
+            </form>
+            <div class="badge badge-primary font-bold py-3 px-4 mb-2">2026 금산여중 복면 가왕</div>
+            <h3 class="text-2xl font-black mb-1">지금 바로 투표하세요!</h3>
+            <p class="text-sm text-base-content/70 mb-6">카메라로 아래 QR 코드를 스캔해 주세요 (1인 1표)</p>
+            
+            <div class="bg-white p-6 rounded-3xl shadow-md inline-block border-4 border-primary/30">
+                <div id="qrcode-large"></div>
+            </div>
+
+            <div class="mt-6 bg-neutral text-neutral-content py-3 px-6 rounded-2xl inline-flex items-center gap-3">
+                <i data-lucide="clock" class="w-5 h-5 text-primary"></i>
+                <span class="font-bold text-sm">남은 시간</span>
+                <span id="modal-timer-display" class="text-2xl font-black font-mono text-primary">03:00</span>
+            </div>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>close</button></form>
+    </dialog>
+
+    <!-- ========================================== -->
+    <!-- 모달 3: QR 코드 연결 URL 커스텀 설정 모달    -->
+    <!-- ========================================== -->
+    <dialog id="modal-qr-url" class="modal">
+        <div class="modal-box rounded-3xl p-6 max-w-md">
+            <h3 class="font-extrabold text-lg flex items-center gap-2 mb-2">
+                <i data-lucide="link" class="w-5 h-5 text-primary"></i>
+                QR 코드 연결 주소(URL) 설정
+            </h3>
+            <p class="text-xs text-base-content/70 mb-4">
+                현재 페이지가 웹에 배포된 경우 자동으로 학생 투표 주소가 연결됩니다. 별도의 링크가 있다면 아래에 입력해 주세요.
+            </p>
+            <input type="url" id="input-qr-url" class="input input-bordered rounded-2xl w-full text-sm mb-4" placeholder="https://..." />
+            <div class="modal-action">
+                <button onclick="document.getElementById('modal-qr-url').close()" class="btn btn-ghost rounded-2xl">닫기</button>
+                <button onclick="updateQrUrl()" class="btn btn-primary rounded-2xl">QR 코드 갱신</button>
+            </div>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>close</button></form>
+    </dialog>
+
+    <!-- ========================================== -->
+    <!-- 모달 4: 최종 투표 결과 발표 모달 (1, 2, 3등)  -->
+    <!-- ========================================== -->
+    <dialog id="modal-results" class="modal">
+        <div class="modal-box rounded-3xl p-6 sm:p-10 max-w-3xl bg-base-100 border-4 border-primary/30 relative overflow-hidden">
+            <form method="dialog">
+                <button class="btn btn-sm btn-circle btn-ghost absolute right-4 top-4">✕</button>
+            </form>
+
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center gap-1.5 badge badge-accent badge-lg font-extrabold py-4 px-5 mb-3 shadow-sm">
+                    <i data-lucide="crown" class="w-4 h-4"></i>
+                    FINAL RESULTS
+                </div>
+                <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-base-content">
+                    2026 금산여중 복면 가왕 결과
+                </h2>
+                <p class="text-sm text-base-content/70 mt-2">
+                    총 <span id="result-total-votes" class="font-extrabold text-primary text-base">0</span>명의 학생이 소중한 한 표를 행사했습니다!
+                </p>
+            </div>
+
+            <!-- 1, 2, 3등 시상대(Podium) 영역 -->
+            <div id="podium-container" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end mb-8">
+                <!-- JS로 2등, 1등, 3등 순서로 화려하게 렌더링 -->
+            </div>
+
+            <!-- 4등 이하 전체 순위 요약 -->
+            <div id="other-ranks-container" class="bg-base-200/70 rounded-2xl p-4 space-y-2 hidden">
+                <h4 class="text-xs font-bold text-base-content/60 uppercase tracking-wider mb-2">기타 참가팀 득표 현황</h4>
+                <div id="other-ranks-list" class="space-y-2"></div>
+            </div>
+
+            <div class="modal-footer mt-6 flex justify-center">
+                <button onclick="fireConfetti()" class="btn btn-primary rounded-2xl font-bold gap-2">
+                    <i data-lucide="party-popper" class="w-5 h-5"></i> 축하 꽃가루 터뜨리기!
+                </button>
+            </div>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>close</button></form>
+    </dialog>
+
+    <!-- ========================================== -->
+    <!-- 모달 5: 득표수 초기화 확인 모달              -->
+    <!-- ========================================== -->
+    <dialog id="modal-reset-confirm" class="modal">
+        <div class="modal-box rounded-3xl p-6 max-w-sm text-center">
+            <div class="w-12 h-12 rounded-full bg-error/15 text-error flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-extrabold text-lg">투표와 시간을 모두 리셋할까요?</h3>
+            <p class="text-sm text-base-content/70 mt-1 mb-5">
+                참가팀은 유지됩니다. 모든 표가 삭제되고 타이머가 처음으로 돌아가며, 학생들은 다시 투표할 수 있습니다. 진행 중인 투표는 중단됩니다.
+            </p>
+            <div class="flex justify-center gap-2">
+                <button onclick="document.getElementById('modal-reset-confirm').close()" class="btn btn-ghost rounded-2xl flex-1">취소</button>
+                <button onclick="confirmResetVotes()" class="btn btn-error rounded-2xl flex-1 font-bold">전체 리셋</button>
+            </div>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>close</button></form>
+    </dialog>
+
+    <!-- 선생님 로그인 -->
+    <dialog id="modal-admin-auth" class="modal" oncancel="event.preventDefault()">
+        <div class="modal-box rounded-3xl p-6 max-w-sm text-center">
+            <h3 class="font-extrabold text-lg">진행자(선생님) 화면</h3>
+            <p id="login-help" class="text-xs text-base-content/70 mt-1 mb-4">진행자 비밀번호를 입력해 주세요.</p>
+            <form onsubmit="login(event)" class="space-y-3">
+                <input type="password" id="input-admin-pw-check" placeholder="비밀번호" autocomplete="current-password" class="input input-bordered rounded-2xl w-full text-center" required />
+                <button type="submit" class="btn btn-primary rounded-2xl w-full font-bold">로그인</button>
+            </form>
+        </div>
+    </dialog>
+
+    <script type="module">
+        import { getDocs, setDoc, updateDoc, onSnapshot, writeBatch, Timestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { connect, isConfigured, ADMIN_PASSWORD } from "./firebase-config.js";
+
+        const fb = isConfigured ? connect() : null;
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const avatar = (seed, bg) => `https://api.dicebear.com/7.x/bottts/svg?seed=${seed}&backgroundColor=${bg}`;
+
+        const DEFAULT_TEAMS = [
+            { id: 'team-1', name: '황금 가면 꾀꼬리', description: '맑고 청아한 고음으로 금산여중 강당을 울릴 보컬 강자!', image: 'https://api.dicebear.com/7.x/bottts/svg?seed=nightingale&backgroundColor=ffdfbf' },
+            { id: 'team-2', name: '신비한 보랏빛 달토끼', description: '달콤한 음색과 감성적인 무대로 여러분의 마음을 사로잡을게요.', image: 'https://api.dicebear.com/7.x/bottts/svg?seed=moonrabbit&backgroundColor=c0aede' },
+            { id: 'team-3', name: '폭풍 성량 썬더캣', description: '속이 뻥 뚫리는 시원한 가창력! 무대를 뒤집어 놓겠습니다!', image: 'https://api.dicebear.com/7.x/bottts/svg?seed=thundercat&backgroundColor=b6e3f4' },
+        ];
+
+        // Firestore의 room/main 문서가 화면의 기준입니다.
+        let room = null;
+        let teams = [];          // room.teams + 실시간 득표수
+        let voterCount = 0;
+        let ballots = [];
+        let listeners = [];
+        let ending = false;
+
+        let qrSmall = null, qrLarge = null;
+        let currentQrUrl = new URL('vote.html', location.href).href;
+
+        const secondsLeft = () => {
+            if (!room) return 0;
+            if (room.status === 'running') return Math.max(0, Math.ceil((room.endsAt.toMillis() - Date.now()) / 1000));
+            return room.status === 'finished' ? 0 : room.remainingSeconds;
+        };
+
+        async function save(changes) {
+            try {
+                await updateDoc(fb.roomRef, changes);
+                return true;
+            } catch (err) {
+                console.error(err);
+                showToast('저장하지 못했습니다. 보안 규칙과 인터넷 연결을 확인해 주세요.', 'error');
+                return false;
+            }
+        }
+        const saveTeams = list => {
+            const clean = list.map(({ id, name, description, image }) => ({ id, name, description, image }));
+            return save({ teams: clean, teamIds: clean.map(t => t.id) });
+        };
+
+        window.login = function(event) {
+            event.preventDefault();
+            const input = document.getElementById('input-admin-pw-check');
+            if (input.value !== ADMIN_PASSWORD) {
+                document.getElementById('login-help').textContent = '비밀번호가 일치하지 않습니다.';
+                return;
+            }
+            input.value = '';
+            sessionStorage.setItem('admin', '1');
+            enter();
+        };
+        window.logout = () => { sessionStorage.removeItem('admin'); location.reload(); };
+
+        function enter() {
+            document.getElementById('modal-admin-auth').close();
+            document.getElementById('admin-view').classList.remove('hidden');
+            startListeners();
+        }
+
+        function fail(err) {
+            console.error(err);
+            showToast('실시간 수신 오류: 보안 규칙을 게시했는지 확인해 주세요.', 'error');
+        }
+
+        // 실시간 리스너: 설정/타이머, 투표 완료 현황, 득표
+        function startListeners() {
+            listeners = [
+                onSnapshot(fb.roomRef, snap => {
+                    if (!snap.exists()) {
+                        setDoc(fb.roomRef, {
+                            teams: DEFAULT_TEAMS, teamIds: DEFAULT_TEAMS.map(t => t.id), totalStudents: 100,
+                            status: 'ready', initialSeconds: 180, remainingSeconds: 180, endsAt: null
+                        }).catch(fail);
+                        return;
+                    }
+                    room = snap.data();
+                    document.getElementById('input-total-students').value = room.totalStudents;
+                    renderAll();
+                    checkAllVoted();
+                }, fail),
+                onSnapshot(fb.votersRef, snap => { voterCount = snap.size; renderAll(); checkAllVoted(); }, fail),
+                onSnapshot(fb.ballotsRef, snap => { ballots = snap.docs.map(d => d.data()); renderAll(); }, fail)
+            ];
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('input-qr-url').value = currentQrUrl;
+            generateQRCodes(currentQrUrl);
+            lucide.createIcons();
+
+            const dialog = document.getElementById('modal-admin-auth');
+            if (!fb) {
+                document.getElementById('login-help').textContent = 'firebase-config.js에 설정값을 먼저 넣어 주세요.';
+                dialog.showModal();
+                return;
+            }
+            if (sessionStorage.getItem('admin')) enter();
+            else dialog.showModal();
+
+            setInterval(() => {
+                if (room?.status !== 'running') return;
+                updateTimerUI(false);
+                if (secondsLeft() <= 0) finishVoting('time');
+            }, 500);
+        });
+
+        // 4. 토스트 알림 메시지 표시 함수
+        window.showToast = function(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const alertClass = {
+                'success': 'alert-success',
+                'error': 'alert-error',
+                'warning': 'alert-warning',
+                'info': 'alert-info'
+            }[type] || 'alert-info';
+
+            const toast = document.createElement('div');
+            toast.className = `alert ${alertClass} shadow-lg rounded-2xl text-sm font-bold py-3 px-5 transition-all duration-300`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 2600);
+        };
+
+        // 6. QR 코드 생성 및 갱신
+        function generateQRCodes(url) {
+            const smallEl = document.getElementById('qrcode');
+            const largeEl = document.getElementById('qrcode-large');
+            smallEl.innerHTML = '';
+            largeEl.innerHTML = '';
+
+            qrSmall = new QRCode(smallEl, {
+                text: url,
+                width: 130,
+                height: 130,
+                colorDark: "#1f2937",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.M
+            });
+
+            qrLarge = new QRCode(largeEl, {
+                text: url,
+                width: 240,
+                height: 240,
+                colorDark: "#1f2937",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
+        }
+
+        window.openQrZoomModal = () => document.getElementById('modal-qr-zoom').showModal();
+        window.openCustomQrModal = () => document.getElementById('modal-qr-url').showModal();
+
+        window.updateQrUrl = function() {
+            const newUrl = document.getElementById('input-qr-url').value.trim();
+            if (!newUrl) {
+                showToast('유효한 URL 주소를 입력해 주세요.', 'warning');
+                return;
+            }
+            currentQrUrl = newUrl;
+            generateQRCodes(currentQrUrl);
+            document.getElementById('modal-qr-url').close();
+            showToast('QR 코드 주소가 업데이트되었습니다!', 'success');
+        };
+
+        // 7. 타이머
+        const formatTime = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+        window.applyTimerSetting = async function() {
+            if (!room || room.status === 'running') return showToast('타이머 작동 중에는 시간을 변경할 수 없습니다.', 'warning');
+            const mins = Math.max(0, Math.min(60, parseInt(document.getElementById('input-minutes').value) || 0));
+            const secs = Math.max(0, Math.min(59, parseInt(document.getElementById('input-seconds').value) || 0));
+            const total = mins * 60 + secs;
+            if (!total) return showToast('최소 1초 이상 설정해 주세요.', 'warning');
+            if (await save({ status: 'ready', initialSeconds: total, remainingSeconds: total, endsAt: null }))
+                showToast(`투표 시간이 ${mins}분 ${secs}초로 설정되었습니다.`, 'info');
+        };
+
+        window.toggleTimer = async function() {
+            if (!room || room.status === 'finished') return;
+            if (room.status === 'running') {
+                await save({ status: 'paused', remainingSeconds: secondsLeft(), endsAt: null });
+            } else {
+                if (room.teams.length < 2) return showToast('최소 2팀 이상의 참가팀이 있어야 투표를 시작할 수 있습니다.', 'warning');
+                await save({ status: 'running', endsAt: Timestamp.fromMillis(Date.now() + room.remainingSeconds * 1000) });
+            }
+        };
+
+        window.resetTimer = async function() {
+            if (room) await save({ status: 'ready', remainingSeconds: room.initialSeconds, endsAt: null });
+        };
+
+        async function finishVoting(reason) {
+            if (ending || room?.status !== 'running') return;
+            ending = true;
+            if (await save({ status: 'finished', remainingSeconds: 0, endsAt: null }))
+                showToast(reason === 'all_voted' ? '전원 투표 완료로 조기 종료되었습니다!' : '투표 시간이 종료되었습니다!', 'success');
+            ending = false;
+        }
+        function checkAllVoted() {
+            if (room && voterCount > 0 && voterCount >= room.totalStudents) finishVoting('all_voted');
+        }
+
+        function updateTimerUI(redrawButton = true) {
+            const left = secondsLeft();
+            document.getElementById('timer-display').textContent = formatTime(left);
+            document.getElementById('modal-timer-display').textContent = formatTime(left);
+            document.getElementById('timer-progress').value = room?.initialSeconds ? left / room.initialSeconds * 100 : 0;
+            if (!redrawButton || !room) return;
+
+            const [label, badge, button, icon] = {
+                ready:    ['투표 대기 중', 'badge-neutral', '투표 시작', 'play'],
+                running:  ['투표 진행 중', 'badge-success animate-pulse', '일시정지', 'pause'],
+                paused:   ['일시정지', 'badge-warning', '투표 재개', 'play'],
+                finished: ['투표 종료됨', 'badge-error', '투표 종료', 'play']
+            }[room.status];
+            const statusBadge = document.getElementById('voting-status-badge');
+            statusBadge.textContent = label;
+            statusBadge.className = `badge ${badge} font-bold py-3 px-3`;
+            const toggle = document.getElementById('btn-timer-toggle');
+            toggle.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4"></i><span>${button}</span>`;
+            toggle.disabled = room.status === 'finished';
+            const inputs = document.getElementById('timer-inputs');
+            inputs.classList.toggle('opacity-50', room.status === 'running');
+            inputs.classList.toggle('pointer-events-none', room.status === 'running');
+            document.getElementById('btn-show-results').classList.toggle('hidden', room.status !== 'finished');
+        }
+
+        // 8. 참가팀 관리
+        let currentPreviewImage = 'https://api.dicebear.com/7.x/bottts/svg?seed=mask1&backgroundColor=ffd5dc';
+
+        window.openAddTeamModal = function() {
+            document.getElementById('form-add-team').reset();
+            pickRandomMaskAvatar();
+            document.getElementById('modal-add-team').showModal();
+        };
+
+        window.pickRandomMaskAvatar = function() {
+            const seeds = ['angel', 'king', 'queen', 'star', 'melody', 'flower', 'swan', 'fox', 'panda', 'tiger'];
+            const colors = ['ffd5dc', 'ffdfbf', 'c0aede', 'b6e3f4', 'd1d4f9'];
+            const randomSeed = seeds[Math.floor(Math.random() * seeds.length)] + Math.floor(Math.random() * 100);
+            const randomColor = colors[Math.floor(Math.random() * colors.length)];
+            currentPreviewImage = `https://api.dicebear.com/7.x/bottts/svg?seed=${randomSeed}&backgroundColor=${randomColor}`;
+            document.getElementById('preview-team-img').src = currentPreviewImage;
+        };
+
+        // 사진은 Firestore 문서 용량(1MB) 안에 들어가도록 줄여서 저장합니다.
+        window.previewUploadedImage = async function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            try {
+                const bitmap = await createImageBitmap(file);
+                const scale = Math.min(1, 480 / Math.max(bitmap.width, bitmap.height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(bitmap.width * scale);
+                canvas.height = Math.round(bitmap.height * scale);
+                canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                currentPreviewImage = canvas.toDataURL('image/jpeg', 0.7);
+                document.getElementById('preview-team-img').src = currentPreviewImage;
+            } catch (err) {
+                showToast('이 사진 형식은 사용할 수 없습니다. JPG나 PNG를 선택해 주세요.', 'error');
+            }
+        };
+
+        window.handleAddTeam = async function(event) {
+            event.preventDefault();
+            const name = document.getElementById('team-name').value.trim();
+            const description = document.getElementById('team-desc').value.trim();
+            if (!room || !name || !description) return showToast('팀명과 설명을 모두 입력해 주세요.', 'warning');
+            document.getElementById('modal-add-team').close();
+            if (await saveTeams([...room.teams, { id: 'team-' + Date.now(), name, description, image: currentPreviewImage }]))
+                showToast(`'${name}' 팀이 등록되었습니다!`, 'success');
+        };
+
+        window.deleteTeam = async function(teamId) {
+            if (room.status === 'running') return showToast('투표 진행 중에는 팀을 삭제할 수 없습니다.', 'warning');
+            if (ballots.some(b => b.teamId === teamId)) return showToast('표를 받은 팀입니다. 투표 현황을 먼저 초기화해 주세요.', 'warning');
+            const target = room.teams.find(t => t.id === teamId);
+            if (!confirm(`'${target.name}' 팀을 삭제할까요?`)) return;
+            await saveTeams(room.teams.filter(t => t.id !== teamId));
+        };
+
+        // 9. 인원 설정 및 초기화
+        window.updateTotalStudents = async function() {
+            const input = document.getElementById('input-total-students');
+            const value = parseInt(input.value, 10);
+            if (!room) return;
+            if (!(value >= 1)) { input.value = room.totalStudents; return showToast('전교생 인원은 1명 이상이어야 합니다.', 'warning'); }
+            if (value !== room.totalStudents) await save({ totalStudents: value });
+        };
+
+        window.openResetVotesModal = () => document.getElementById('modal-reset-confirm').showModal();
+
+        window.confirmResetVotes = async function() {
+            document.getElementById('modal-reset-confirm').close();
+            try {
+                // 먼저 투표를 닫아서, 삭제하는 동안 새 표가 들어오지 않게 합니다.
+                if (!await save({ status: 'ready', remainingSeconds: room.initialSeconds, endsAt: null })) return;
+                const [v, b] = await Promise.all([getDocs(fb.votersRef), getDocs(fb.ballotsRef)]);
+                const refs = [...v.docs, ...b.docs].map(d => d.ref);
+                for (let i = 0; i < refs.length; i += 400) {
+                    const batch = writeBatch(fb.db);
+                    refs.slice(i, i + 400).forEach(r => batch.delete(r));
+                    await batch.commit();
+                }
+                showToast('투표와 타이머가 모두 리셋되었습니다.', 'info');
+            } catch (err) { fail(err); }
+        };
+
+        // 10. 렌더링
+        function renderAll() {
+            if (!room) return;
+            teams = room.teams.map(t => ({ ...t, votes: ballots.filter(b => b.teamId === t.id).length }));
+            const percent = Math.min(100, Math.round(voterCount / room.totalStudents * 100));
+            const set = (id, v) => document.getElementById(id).textContent = v;
+            set('header-total-votes', voterCount);
+            set('voted-count-display', voterCount);
+            set('total-students-display', room.totalStudents);
+            set('turnout-percent-display', percent);
+            set('remaining-students-display', Math.max(0, room.totalStudents - voterCount));
+            set('team-count', teams.length);
+            document.getElementById('turnout-progress').value = percent;
+            renderAdminTeams();
+            updateTimerUI();
+            lucide.createIcons();
+        }
+
+        function renderAdminTeams() {
+            const grid = document.getElementById('admin-teams-grid');
+            if (teams.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-12 bg-base-200/50 rounded-3xl border-2 border-dashed border-base-300">
+                        <p class="text-base-content/60 font-bold mb-2">아직 등록된 참가팀이 없습니다.</p>
+                        <button onclick="openAddTeamModal()" class="btn btn-sm btn-primary rounded-xl">첫 번째 참가팀 추가하기</button>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = teams.map((team, idx) => `
+                <div class="card bg-base-200/60 border border-base-300 rounded-3xl overflow-hidden hover:shadow-md transition-all">
+                    <figure class="relative h-44 bg-base-100">
+                        <img src="${esc(team.image)}" alt="${esc(team.name)}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/400x300/ffd5dc/333333?text=Masked+Singer'" />
+                        <div class="badge badge-neutral absolute top-3 left-3 font-bold shadow">기호 ${idx + 1}번</div>
+                        <button onclick="deleteTeam('${team.id}')" class="btn btn-circle btn-xs btn-error absolute top-3 right-3 shadow" title="팀 삭제">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </figure>
+                    <div class="card-body p-4">
+                        <h3 class="font-extrabold text-lg text-base-content truncate">${esc(team.name)}</h3>
+                        <p class="text-xs text-base-content/70 line-clamp-2 min-h-[2rem]">${esc(team.description)}</p>
+                        <div class="mt-2 pt-2 border-t border-base-300/70 flex items-center justify-between text-xs font-bold text-base-content/60">
+                            <span>참가 상태</span>
+                            <span class="badge badge-ghost badge-sm font-bold">투표 후보 등록됨</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 11. 최종 투표 결과 발표 모달 (1, 2, 3등 시상대)
+        window.openResultsModal = function() {
+            const totalVotes = teams.reduce((sum, t) => sum + t.votes, 0);
+            document.getElementById('result-total-votes').textContent = totalVotes;
+
+            const sorted = [...teams].sort((a, b) => b.votes - a.votes);
+            const podiumContainer = document.getElementById('podium-container');
+            const otherContainer = document.getElementById('other-ranks-container');
+            const otherList = document.getElementById('other-ranks-list');
+
+            const first = sorted[0];
+            const second = sorted[1];
+            const third = sorted[2];
+
+            const buildPodiumCard = (team, rank, heightClass, badgeClass, bgClass) => {
+                if (!team) return `<div class="hidden md:block"></div>`;
+                return `
+                    <div class="flex flex-col items-center text-center ${rank === 1 ? 'order-1 md:order-2' : rank === 2 ? 'order-2 md:order-1' : 'order-3'}">
+                        <div class="relative mb-3">
+                            ${rank === 1 ? '<div class="absolute -top-6 left-1/2 -translate-x-1/2 text-warning animate-bounce"><i data-lucide="crown" class="w-8 h-8 fill-warning"></i></div>' : ''}
+                            <img src="${esc(team.image)}" alt="${esc(team.name)}" class="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover border-4 border-base-100 shadow-lg bg-base-200" />
+                            <span class="badge ${badgeClass} font-black absolute -bottom-2 left-1/2 -translate-x-1/2 px-3 py-2.5 shadow">${rank}등</span>
+                        </div>
+                        <h4 class="font-extrabold text-base sm:text-lg text-base-content line-clamp-1 px-1">${esc(team.name)}</h4>
+                        <div class="w-full ${bgClass} ${heightClass} rounded-t-3xl mt-3 p-4 flex flex-col items-center justify-center text-neutral shadow-md">
+                            <span class="text-2xl sm:text-3xl font-black">${team.votes}표</span>
+                            <span class="text-xs font-bold opacity-80 mt-0.5">
+                                (${totalVotes > 0 ? Math.round((team.votes / totalVotes) * 100) : 0}%)
+                            </span>
+                        </div>
+                    </div>
+                `;
+            };
+
+            podiumContainer.innerHTML =
+                buildPodiumCard(second, 2, 'h-32 sm:h-36', 'badge-neutral', 'podium-2') +
+                buildPodiumCard(first, 1, 'h-40 sm:h-48', 'badge-warning', 'podium-1') +
+                buildPodiumCard(third, 3, 'h-28 sm:h-32', 'badge-accent', 'podium-3');
+
+            if (sorted.length > 3) {
+                otherContainer.classList.remove('hidden');
+                otherList.innerHTML = sorted.slice(3).map((team, idx) => `
+                    <div class="flex items-center justify-between bg-base-100 px-4 py-2.5 rounded-xl text-sm font-bold">
+                        <div class="flex items-center gap-2">
+                            <span class="badge badge-ghost font-extrabold">${idx + 4}등</span>
+                            <span>${esc(team.name)}</span>
+                        </div>
+                        <span class="text-primary font-extrabold">${team.votes}표</span>
+                    </div>
+                `).join('');
+            } else {
+                otherContainer.classList.add('hidden');
+            }
+
+            document.getElementById('modal-results').showModal();
+            lucide.createIcons();
+            fireConfetti();
+        };
+
+        window.fireConfetti = function() {
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 100,
+                    spread: 70,
+                    origin: { y: 0.6 }
+                });
+            }
+        };
+    </script>
+</body>
+</html>

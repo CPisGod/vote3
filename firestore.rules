@@ -1,0 +1,24 @@
+rules_version = '2';
+// 로그인 없이 쓰는 버전: 주소를 아는 사람은 누구나 아래 데이터를 읽고 바꿀 수 있습니다.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function votingOpen() {
+      let room = get(/databases/$(database)/documents/room/main).data;
+      return room.status == 'running' && request.time < room.endsAt;
+    }
+
+    match /room/main {
+      allow read, write: if true;
+    }
+    match /voters/{id} {
+      allow read, delete: if true;   // delete는 전체 리셋에 필요
+      allow create: if votingOpen();
+    }
+    match /ballots/{id} {
+      allow read, delete: if true;
+      allow create: if votingOpen()
+        && request.resource.data.teamId in get(/databases/$(database)/documents/room/main).data.teamIds;
+    }
+  }
+}
